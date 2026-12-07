@@ -1,0 +1,2 @@
+Example pasted context saved alongside a chat record.
+Line 2: Stored verbatim under <OUTPUT_PREFIX>pastes/.

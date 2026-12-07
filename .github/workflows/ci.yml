@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["22.12.0", "24"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Check Apps Script syntax
+        run: node --check < src/Code.gs
+      - name: Run unit and integration tests
+        run: npm test
+      - name: Run directory test entry point
+        run: node --test test/
+      - name: Run offline quickstart demo
+        run: node examples/local-demo.mjs

@@ -1,0 +1,13 @@
+{
+  "name": "drive2git",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Google Apps Script that copies chat records and pasted text from Drive to a GitHub branch.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  }
+}

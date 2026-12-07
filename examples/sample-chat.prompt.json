@@ -1,0 +1,38 @@
+{
+  "runSettings": {
+    "model": "models/gemini-2.5-pro",
+    "temperature": 0.2,
+    "thinkingBudget": 1024
+  },
+  "systemInstruction": {
+    "text": "Answer concisely with concrete examples."
+  },
+  "chunkedPrompt": {
+    "chunks": [
+      {
+        "role": "user",
+        "text": "Summarize how Git computes a blob object SHA-1.",
+        "tokenCount": 14
+      },
+      {
+        "role": "model",
+        "text": "Internal draft reasoning that should stay in the raw JSON only.",
+        "isThought": true
+      },
+      {
+        "role": "model",
+        "parts": [
+          { "text": "Git prepends " },
+          { "text": "hidden intermediate note", "thought": true },
+          { "text": "\"blob <byte-length>\\0\" to the raw file bytes and computes SHA-1 over the combined buffer." }
+        ],
+        "tokenCount": 26
+      },
+      {
+        "role": "user",
+        "text": "Please review the attached notes.",
+        "driveDocument": { "id": "EXAMPLE_PASTE_001" }
+      }
+    ]
+  }
+}
