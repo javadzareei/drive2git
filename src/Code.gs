@@ -36,6 +36,9 @@ var DEFAULT_OUTPUT_PREFIX = 'aistudio/';
 var CONTENTS_API_LIMIT_BYTES = 1024 * 1024; // 1 MiB GitHub Contents API ceiling
 var RETRY_BUDGET_MS = 60 * 1000;
 var COPY_RESERVE_MS = 60 * 1000;
+var GITHUB_TIMEOUT_SEC = 30;
+var PUBLISH_RESERVE_MS = 10 * 1000;
+var CHECKPOINT_RESERVE_MS = 5 * 1000;
 var MAX_DISCOVERY_BATCH_BYTES = 128000; // Two checkpoints can coexist during a durable update
 var MAX_DISCOVERY_PROPERTY_BYTES = 8000;
 var MAX_RETRY_PROPERTY_BYTES = 8000; // Stay safely under Apps Script's 9 KiB per-property limit
@@ -1320,7 +1323,7 @@ function put_(c, path, bytes, message, state) {
   var url = API + '/repos/' + c.REPO + '/contents/' + encodePath_(path);
   var body = {message: message, content: Utilities.base64Encode(bytes), branch: c.BRANCH};
   if (existingSha) body.sha = existingSha;
-  var result = gh_(c, 'put', url, body, [200, 201]).json;
+  var result = gh_(c, 'put', url, body, [200, 201], true).json;
   var commit = result && result.commit;
   // Contents may commit on top of another writer's changes to unrelated paths.
   if (commit && commit.sha && commit.tree && commit.tree.sha &&
@@ -1404,7 +1407,7 @@ function commitTreeChanges_(c, state, treeItems, message) {
   gh_(c, 'patch', API + '/repos/' + c.REPO + '/git/refs/heads/' + encodePath_(c.BRANCH), {
     sha: newCommitSha,
     force: false
-  }, [200]);
+  }, [200], true);
 
   state.headCommitSha = newCommitSha;
   state.headTreeSha = newTreeSha;
@@ -1448,11 +1451,13 @@ function redactError_(value, token) {
 }
 
 function assertTimeRemaining_(c) {
-  if (outOfTime_(c)) {
-    var err = new Error('Sync time budget reached');
-    err.budgetExceeded = true;
-    throw err;
-  }
+  if (outOfTime_(c)) throw timeBudgetError_();
+}
+
+function timeBudgetError_() {
+  var err = new Error('Sync time budget reached');
+  err.budgetExceeded = true;
+  return err;
 }
 
 /**
@@ -1463,9 +1468,10 @@ function assertTimeRemaining_(c) {
  * @param {string} url Full GitHub API URL.
  * @param {Object|null} body Optional JSON request body.
  * @param {number[]} ok Accepted HTTP status codes.
+ * @param {boolean=} publishesCommit Whether this call publishes the changes on the branch.
  * @returns {{code: number, json: Object|null}} Parsed response status and JSON body.
  */
-function gh_(c, method, url, body, ok) {
+function gh_(c, method, url, body, ok, publishesCommit) {
   assertTimeRemaining_(c);
   if (!url.startsWith(API + '/')) throw new Error('Refusing GitHub credentials outside the API origin');
   var opt = {
@@ -1478,12 +1484,16 @@ function gh_(c, method, url, body, ok) {
       'X-GitHub-Api-Version': '2022-11-28'
     }
   };
-  if (c.deadline !== undefined) {
-    opt.timeoutSeconds = Math.max(1, Math.floor((c.deadline - Date.now()) / 1000));
-  }
   if (body) {
     opt.contentType = 'application/json';
     opt.payload = JSON.stringify(body);
+  }
+  opt.timeoutSeconds = GITHUB_TIMEOUT_SEC;
+  if (c.deadline !== undefined) {
+    var reserveMs = CHECKPOINT_RESERVE_MS + (publishesCommit ? 0 : PUBLISH_RESERVE_MS);
+    var seconds = Math.floor((c.deadline - Date.now() - reserveMs) / 1000);
+    if (seconds < 1) throw timeBudgetError_();
+    opt.timeoutSeconds = Math.min(seconds, GITHUB_TIMEOUT_SEC);
   }
   var r;
   try {

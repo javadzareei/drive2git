@@ -844,6 +844,45 @@ test("withScriptLock_ passes on time budget errors and handles thrown strings", 
   });
 });
 
+test("GitHub requests cap and round down their timeout without using the final-write reserve", () => {
+  const deadline = 300_000;
+  let now = 0;
+  const timeouts = [];
+  const { ctx } = loadScript({ nowFn: () => now, github: (_url, opt) => {
+    timeouts.push(opt.timeoutSeconds);
+    return { getResponseCode: () => 200, getContentText: () => "{}" };
+  } });
+  const c = { ...ctx.cfg_(), deadline };
+  const read = () => ctx.gh_(c, "get", ctx.API + "/repos/" + c.REPO, null, [200]);
+  read();
+  now = deadline - 18_999;
+  read();
+  now = deadline - 15_999;
+  assert.throws(read, { budgetExceeded: true });
+  assert.deepEqual(timeouts, [30, 3]);
+});
+
+test("publishing a Contents commit or ref can use the final-write reserve, but not checkpoint time", () => {
+  const deadline = 100_000;
+  let now = deadline - 20_000;
+  const requests = [];
+  const { ctx } = loadScript({ nowFn: () => now, github: (_url, opt) => {
+    requests.push([opt.method, opt.timeoutSeconds]);
+    if (opt.method === "post") now += 4_000;
+    return { getResponseCode: () => opt.method === "post" ? 201 : 200, getContentText: () => '{"sha":"example"}' };
+  } });
+  const c = { ...ctx.cfg_(), deadline };
+  const state = () => ({ headCommitSha: "old", headTreeSha: "tree", byPath: {} });
+  ctx.commitTreeChanges_(c, state(), [], "example");
+  assert.deepEqual(requests, [["post", 5], ["post", 1], ["patch", 7]]);
+  now = deadline - 6_000;
+  ctx.put_(c, "example.txt", [65], "example", state());
+  assert.deepEqual(requests.at(-1), ["put", 1]);
+  now++;
+  assert.throws(() => ctx.put_(c, "example.txt", [65], "example", state()), { budgetExceeded: true });
+  assert.equal(requests.length, 4);
+});
+
 test("syncChats skips when script lock is held and stops cleanly at RUN_LIMIT_MS", () => {
   // Lock unavailable
   const locked = loadScript({ lockAvailable: false });
