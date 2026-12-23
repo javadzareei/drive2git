@@ -3,40 +3,34 @@
 <!-- status:start -->
 ## Current status
 
-Last reviewed: 2026-12-17. This section lists the open issues and pull requests on that date, so you can see what is known, what is being worked on and where help is welcome. The issue tracker is always more current: [open issues](https://github.com/javadzareei/drive2git/issues), [good first issues](https://github.com/javadzareei/drive2git/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22), [help wanted](https://github.com/javadzareei/drive2git/issues?q=is%3Aopen+is%3Aissue+label%3A%22help+wanted%22).
+Last reviewed: 2026-12-23. This section lists the open issues and pull requests on that date, so you can see what is known, what is being worked on and where help is welcome. The issue tracker is always more current: [open issues](https://github.com/javadzareei/drive2git/issues), [good first issues](https://github.com/javadzareei/drive2git/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22), [help wanted](https://github.com/javadzareei/drive2git/issues?q=is%3Aopen+is%3Aissue+label%3A%22help+wanted%22).
 
 ### In progress
 
 Pull requests under review or being revised:
 
 - [#4](https://github.com/javadzareei/drive2git/pull/4) Ignore common local files
-- [#16](https://github.com/javadzareei/drive2git/pull/16) Reconcile missing Drive IDs behind the sync cursor
+- [#25](https://github.com/javadzareei/drive2git/pull/25) Ci/update actions
+- [#38](https://github.com/javadzareei/drive2git/pull/38) fix: neutralize remote images in rendered Markdown
 
 ### Known problems
 
 Confirmed bugs. A fix is welcome for any of them; comment on the issue first so two people do not do the same work.
 
-- [#6](https://github.com/javadzareei/drive2git/issues/6) withScriptLock_ loses the original error's stack and fields (good first issue)
-- [#8](https://github.com/javadzareei/drive2git/issues/8) Not-found detection misses wrapped messages; 403 and 429 are untested (good first issue)
-- [#14](https://github.com/javadzareei/drive2git/issues/14) Files that enter the folder with an older modifiedDate are never copied (help wanted) - pull request #16 open
-- [#15](https://github.com/javadzareei/drive2git/issues/15) Rendered chat Markdown can load remote images (help wanted, good first issue)
+- [#15](https://github.com/javadzareei/drive2git/issues/15) Rendered chat Markdown can load remote images (help wanted, good first issue) - pull request #38 open
 
 ### Good first issues
 
 Small, self-contained tasks with acceptance criteria, suitable for a first contribution.
 
-- [#2](https://github.com/javadzareei/drive2git/issues/2) Document and test retention and rename semantics (documentation)
 - [#3](https://github.com/javadzareei/drive2git/issues/3) Add a .gitignore - pull request #4 open
-- [#5](https://github.com/javadzareei/drive2git/issues/5) Add ESLint to CI
-- [#11](https://github.com/javadzareei/drive2git/issues/11) Compare validateBranch_ with git check-ref-format rules
-- [#20](https://github.com/javadzareei/drive2git/issues/20) Move CI off GitHub Actions that target the deprecated Node.js 20 (help wanted)
+- [#20](https://github.com/javadzareei/drive2git/issues/20) Move CI off GitHub Actions that target the deprecated Node.js 20 (help wanted) - pull request #25 open
 
 ### Other planned improvements
 
 Accepted ideas and maintenance work that is not scheduled yet.
 
 - [#7](https://github.com/javadzareei/drive2git/issues/7) ensureBranch_ makes 2-3 GitHub calls on every run
-- [#10](https://github.com/javadzareei/drive2git/issues/10) gh_ gives each request the whole remaining time budget as its timeout
 
 <!-- status:end -->
 
