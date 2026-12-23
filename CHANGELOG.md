@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.3.0 (2026-12-23)
+
+You can now look at what a sync would copy before the first export. To update, copy `src/Code.gs` into your Apps Script project again; your settings and the position of the sync stay. Then run `previewExport()` to see what the next run would do.
+
+- New function `previewExport()` shows the repository's visibility, the output paths, the number of chats and pastes and any problem before anything is copied; it writes nothing.
+- An edit that Drive search returns late, after a newer edit to another file, is now copied. Files modified up to one hour before the copy position are read again until that position is two hours old.
+- Sync now pauses for one minute when GitHub reports a secondary rate limit without a wait header.
+- The branch name is checked as Git does it: `BRANCH=@` is accepted, `BRANCH=HEAD` is refused.
+- The error for a public repository without `ALLOW_PUBLIC_DESTINATION` says that this is a script property.
+
 ## 0.2.1 (2026-12-22)
 
 Two reliability fixes. To update, copy `src/Code.gs` into your Apps Script project again.

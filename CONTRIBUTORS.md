@@ -21,3 +21,9 @@ Maintainer: [@javadzareei](https://github.com/javadzareei)
   - [#29](https://github.com/javadzareei/drive2git/pull/29) Preserve safe error details when releasing the script lock
   - [#30](https://github.com/javadzareei/drive2git/pull/30) Keep synced history when Drive wraps a missing-file error
   - [#28](https://github.com/javadzareei/drive2git/pull/28) Reuse the loaded tree after a single-path Contents write
+- [@Mahdere2](https://github.com/Mahdere2)
+  - [#43](https://github.com/javadzareei/drive2git/pull/43) Pause sync on a secondary rate limit without wait headers
+- [@mdabydeen](https://github.com/mdabydeen)
+  - [#35](https://github.com/javadzareei/drive2git/pull/35) fix: accept git-valid @ branch names
+- [@olaf6630](https://github.com/olaf6630)
+  - [#45](https://github.com/javadzareei/drive2git/pull/45) fix(branch): reject HEAD and non-string branch names (\#11)
