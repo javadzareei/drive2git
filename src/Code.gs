@@ -25,6 +25,7 @@
  * Managed automatically by the script:
  *   SYNC_STATE_<digest>_*    Cursor, retry IDs, discovery checkpoint and ID sweep
  *   SYNC_PREFIX_<digest>     Last OUTPUT_PREFIX used for this folder, repository and branch
+ *   BRANCH_CHECK             When the branch was last found, so that quiet runs do not ask again
  *   GITHUB_PAUSE_UNTIL       Time before which runs wait after a GitHub rate limit
  *
  * Run previewExport() first to see what would be copied, then setup() to start.
@@ -48,6 +49,8 @@ var MAX_DEAD_LETTER_PROPERTY_BYTES = 8000;
 var MAX_FILE_ATTEMPTS = 5; // Failed tries before a file can leave the retry queue
 var DEAD_LETTER_AFTER_MS = 24 * 60 * 60 * 1000; // ...and only once it has failed for this long
 var GITHUB_PAUSE_KEY = 'GITHUB_PAUSE_UNTIL';
+var BRANCH_CHECK_KEY = 'BRANCH_CHECK';
+var BRANCH_CHECK_FOR_MS = 60 * 60 * 1000; // How long a run without a file to copy relies on the last branch check
 var DEFAULT_RATE_LIMIT_PAUSE_MS = 60 * 1000;
 var MAX_RATE_LIMIT_PAUSE_MS = 60 * 60 * 1000;
 var EPOCH_CURSOR = ['1970-01-01T00:00:00.000Z', ''];
@@ -113,7 +116,11 @@ function previewExport_(c, raw) {
     public: 'public, so anyone can read the copies'
   }[report.visibility] || 'visibility unknown'));
   say('branch ' + c.BRANCH + ': ' + (report.branchExists === null ? 'not checked'
-    : report.branchExists ? 'exists' : 'does not exist yet; the next run creates it'));
+    : report.branchExists ? 'exists'
+      : branchCheckIsRecent_(c, raw[BRANCH_CHECK_KEY])
+        ? 'does not exist any more. It was there less than an hour ago, so a timer run may notice this only after ' +
+          'that hour; setup() creates it at once'
+        : 'does not exist yet; the next run creates it'));
   say('chats go to ' + c.OUTPUT_PREFIX + 'chats/ (.json with model thoughts, .md without), pastes to ' +
     c.OUTPUT_PREFIX + 'pastes/ (.txt)');
   say('in the Drive folder' + (report.countComplete ? '' : ', as far as it could be read') + ': chats ' + report.chats +
@@ -224,6 +231,8 @@ function visibleText_(c, text) {
  */
 function setup() {
   return withScriptLock_(function (c) {
+    // Someone who runs setup() wants to see that the branch can be read now.
+    forgetBranchCheck_(PropertiesService.getScriptProperties());
     var summary = syncChatsLocked_(c);
     var oldTriggers = syncTriggers_();
     var replacement = ScriptApp.newTrigger('syncChats').timeBased().everyMinutes(15).create();
@@ -619,23 +628,31 @@ function syncChatsLocked_(c) {
   var unconfirmed = new Set();
   warnOnPrefixChange_(c, props);
 
-  var branchInfo = ensureBranch_(c);
-  if (branchInfo.created && (cursor[1] || props.getProperty(discoveryKey) !== null)) {
-    // A recreated branch starts from the default branch, so copy every file again.
-    console.error(LOG_PREFIX + ': WARNING branch ' + redactError_(c.BRANCH, c.GITHUB_TOKEN) +
-      ' was missing and has been created again; copying every file in the folder again');
-    cursor = EPOCH_CURSOR.slice();
-    props.deleteProperty(cursorKey);
-    clearDiscovery_(props, discoveryKey);
-  }
-  var state = loadBranchState_(c, branchInfo.headCommitSha);
-
-  // Retain only the IDs across writes that invalidate the Git tree snapshot.
   // Do not re-enumerate the folder while draining a saved discovery batch.
   var reconcileKey = scope + '_RECONCILE';
   var sweep = readState_(props, reconcileKey) || {};
-  var coveredIds = cursor[1] && (!sweep.nextAt || Date.now() >= sweep.nextAt) && !props.getProperty(discoveryKey)
-    ? new Set(Object.keys(state.byDriveId)) : null;
+  var sweepDue = cursor[1] && (!sweep.nextAt || Date.now() >= sweep.nextAt) && !props.getProperty(discoveryKey);
+
+  // Null while this run relies on an earlier branch check; openBranch() loads it for the first file.
+  var state = null;
+  if (!sweepDue && branchCheckIsRecent_(c, props.getProperty(BRANCH_CHECK_KEY))) {
+    checkDestination_(c);
+  } else {
+    var branchInfo = ensureBranch_(c);
+    if (branchInfo.created && (cursor[1] || props.getProperty(discoveryKey) !== null)) {
+      // A recreated branch starts from the default branch, so copy every file again.
+      console.error(LOG_PREFIX + ': WARNING branch ' + redactError_(c.BRANCH, c.GITHUB_TOKEN) +
+        ' was missing and has been created again; copying every file in the folder again');
+      cursor = EPOCH_CURSOR.slice();
+      props.deleteProperty(cursorKey);
+      clearDiscovery_(props, discoveryKey);
+    }
+    state = loadBranchState_(c, branchInfo.headCommitSha);
+    saveBranchCheck_(c, props);
+  }
+
+  // Retain only the IDs across writes that invalidate the Git tree snapshot.
+  var coveredIds = sweepDue && cursor[1] ? new Set(Object.keys(state.byDriveId)) : null;
 
   function attemptKey(id) {
     return attemptPrefix + id;
@@ -713,8 +730,32 @@ function syncChatsLocked_(c) {
     }
   }
 
+  // Some failures stop the run without counting against a file.
+  function stopsRun(err) {
+    if (!err || !(err.budgetExceeded || err.rateLimited || err.branchMissing)) return false;
+    if (!err.budgetExceeded) console.error(LOG_PREFIX + ': stopping this run: ' + redactError_(err, c.GITHUB_TOKEN));
+    summary.stoppedEarly = true;
+    return true;
+  }
+
+  // Nothing is compared with or written to a branch that was only remembered: read its head and tree
+  // first. As at the start of a run, a failure here is not the fault of one file.
+  function openBranch() {
+    var fresh = {};
+    try {
+      refreshBranchState_(c, fresh);
+    } catch (err) {
+      forgetBranchCheck_(props);
+      if (stopsRun(err)) return false;
+      throw err;
+    }
+    state = fresh;
+    return true;
+  }
+
   function copy(id, retry) {
     if (coveredIds) coveredIds.add(id);
+    if (!state && !openBranch()) return false;
     var file = null;
     try {
       assertTimeRemaining_(c);
@@ -736,12 +777,9 @@ function syncChatsLocked_(c) {
       return true;
     } catch (err) {
       if (branchMayHaveChanged_(err)) invalidateBranchState_(state);
-      if (err && (err.budgetExceeded || err.rateLimited || err.branchMissing)) {
-        // Stop the run without counting a failure against this file.
-        if (!err.budgetExceeded) console.error(LOG_PREFIX + ': stopping this run: ' + redactError_(err, c.GITHUB_TOKEN));
-        summary.stoppedEarly = true;
-        return false;
-      }
+      // A failed write can mean that the branch is gone, so the next run checks it in full.
+      if (err && (err.githubRequest || err.branchMissing)) forgetBranchCheck_(props);
+      if (stopsRun(err)) return false;
       summary.failed++;
       logFileError_(id, file, err, c.GITHUB_TOKEN);
       return err && err.githubRequest ? deferFailure(id) : recordFailure(id);
@@ -1015,6 +1053,65 @@ function refSha_(c, res) {
 }
 
 /**
+ * Verify destination visibility and that `c.BRANCH` is not the default branch. Every run does this
+ * before anything else, whatever it remembers about the branch.
+ *
+ * @param {{GITHUB_TOKEN: string, REPO: string, BRANCH: string, ALLOW_PUBLIC_DESTINATION: boolean}} c Script config.
+ * @returns {string} Name of the repository's default branch.
+ */
+function checkDestination_(c) {
+  var repository = gh_(c, 'get', API + '/repos/' + c.REPO, null, [200]).json;
+  var problems = destinationProblems_(c, repository);
+  if (problems.length) throw new Error(problems[0]);
+  return repository.default_branch;
+}
+
+// Identifies what a branch check was made for. With other settings or another token the old answer is
+// not used: a new token may see the repository without being allowed to read its files.
+function branchCheckId_(c) {
+  return hex_(Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256, Utilities.newBlob(JSON.stringify([syncStateKey_(c), c.GITHUB_TOKEN])).getBytes()
+  ));
+}
+
+/**
+ * Tell whether the branch was found so recently, with the same settings, that a run without a file
+ * to copy need not ask GitHub for it.
+ *
+ * @param {{GITHUB_TOKEN: string, REPO: string, BRANCH: string, FOLDER_ID: string, OUTPUT_PREFIX: string}} c Script config.
+ * @param {string|null|undefined} saved Value of the script property `BRANCH_CHECK`.
+ * @returns {boolean} Whether the last check still counts.
+ */
+function branchCheckIsRecent_(c, saved) {
+  var check;
+  try {
+    check = JSON.parse(saved || 'null');
+  } catch (ignored) {
+    // An unreadable note only costs the two requests that it was meant to save.
+    return false;
+  }
+  if (!check || typeof check.at !== 'number' || check.id !== branchCheckId_(c)) return false;
+  var age = Date.now() - check.at;
+  return age >= 0 && age < BRANCH_CHECK_FOR_MS;
+}
+
+function saveBranchCheck_(c, props) {
+  try {
+    props.setProperty(BRANCH_CHECK_KEY, JSON.stringify({id: branchCheckId_(c), at: Date.now()}));
+  } catch (ignored) {
+    // Without the note the next run checks the branch again.
+  }
+}
+
+function forgetBranchCheck_(props) {
+  try {
+    if (props.getProperty(BRANCH_CHECK_KEY) !== null) props.deleteProperty(BRANCH_CHECK_KEY);
+  } catch (ignored) {
+    // The GitHub error that led here matters more. The note runs out by itself within the hour.
+  }
+}
+
+/**
  * Verify destination visibility and that `c.BRANCH` is not the default branch,
  * create the branch from the default branch if missing, and return its HEAD SHA.
  *
@@ -1022,11 +1119,7 @@ function refSha_(c, res) {
  * @returns {{defaultBranch: string, headCommitSha: string, created: boolean}} Branch metadata.
  */
 function ensureBranch_(c) {
-  var repository = gh_(c, 'get', API + '/repos/' + c.REPO, null, [200]).json;
-  var problems = destinationProblems_(c, repository);
-  if (problems.length) throw new Error(problems[0]);
-
-  var defaultBranch = repository.default_branch;
+  var defaultBranch = checkDestination_(c);
   var found = findBranch_(c, defaultBranch);
   if (found.exists) return {defaultBranch: defaultBranch, headCommitSha: found.headCommitSha, created: false};
 

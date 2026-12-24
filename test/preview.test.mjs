@@ -90,11 +90,16 @@ test("previewExport and the sync agree before, between and after runs", () => {
   assert.equal(preview(x).notOnBranch, 1);
   assert.equal(x.ctx.syncChats().written, 1);
 
-  // A deleted branch is created again and gets every file, although a cursor is saved.
+  // A deleted branch is created again and gets every file, although a cursor is saved. A run that has
+  // nothing to copy may rely on the last branch check for a while; the preview says so.
+  assert.doesNotMatch(report.lines.join("\n"), /timer run may notice/);
   x.github.refs.delete("drive2git-sync");
   report = preview(x);
   assert.deepEqual([report.notOnBranch, report.branchExists, report.freshBackfill], [4, false, true]);
-  assert.equal(x.ctx.syncChats().written, 4);
+  assert.match(report.lines.join("\n"), /timer run may notice this only after that hour; setup\(\) creates it at once/);
+  assert.doesNotMatch(report.lines.join("\n"), /the next run creates it/);
+  assert.equal(x.ctx.syncChats().written, 0);
+  assert.equal(x.ctx.setup().written, 4);
 });
 
 test("previewExport starts from the default branch when the sync branch does not exist", () => {

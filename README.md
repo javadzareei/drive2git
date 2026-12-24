@@ -5,6 +5,10 @@
 
 drive2git is a Google Apps Script that runs on a timer inside your own Google account and copies every new, edited, or renamed Google AI Studio chat from Google Drive to a non-default branch of a GitHub repository. The script uses Google Apps Script and the GitHub API directly. The destination repository’s visibility and access controls govern who can see the copies.
 
+![Terminal recording: the offline demo runs the Apps Script against stand-ins for Drive and GitHub, writes three files, then writes nothing on the second run](https://raw.githubusercontent.com/javadzareei/drive2git/main/docs/demo/quickstart.gif)
+
+<sub>A real run of the offline quick start on the repository's synthetic example data. To redraw it after a change, run `vhs docs/demo/quickstart.tape` from the repository root ([VHS](https://github.com/charmbracelet/vhs)).</sub>
+
 ## What it writes to GitHub
 
 Google AI Studio saves chats in your Google Drive folder (`Google AI Studio`) as `application/vnd.google-makersuite.prompt` JSON files, and long pasted inputs as `text/plain` files. On each run, the script writes:
@@ -35,7 +39,9 @@ Key behaviors:
   neither signal but GitHub's message reports a secondary rate limit, the script waits one minute.
   It stores the wait in `GITHUB_PAUSE_UNTIL` (at most one hour) and skips runs until then.
 - **Recreated branch**: if the sync branch is deleted, the run that notices stops, and the next run
-  creates the branch again from the default branch and copies every file in the folder again.
+  creates the branch again from the default branch and copies every file in the folder again. A run
+  reads the branch before it copies a file. A run without a file to copy relies on the last check for
+  up to one hour, so it can take that long until a deleted branch is noticed. `setup()` checks at once.
 - **Default-branch protection**: queries the repository's `default_branch` on every run and refuses to write to it (as well as statically refusing `main` and `master`).
 
 ## Local quickstart
@@ -175,13 +181,13 @@ the output paths for the sync script.
 ## Limits and quotas
 
 - **Apps Script execution time**: Google stops a single execution at 6 minutes. The script uses a five-minute budget and stops starting discovery calls with 60 seconds left so that a completed batch can be copied. It resumes interrupted discovery with Drive continuation tokens and resumes copies from the saved cursor. Each GitHub request gets at most 30 seconds, with time reserved to publish a change and save progress. An in-flight Drive call can still outlast the soft deadline.
-- **Apps Script daily quotas (consumer account)**: 90 minutes/day of trigger runtime and 20,000 `UrlFetchApp` calls/day. A quiet run with no changes takes only a few seconds and makes 3 GitHub API calls on normal repositories (or `3 + prefixDepth + 1 + 0..2` calls on very large repositories where `GET /git/trees?recursive=1` truncates and falls back to non-recursive subtree walks).
+- **Apps Script daily quotas (consumer account)**: 90 minutes/day of trigger runtime and 20,000 `UrlFetchApp` calls/day. A quiet run with no file to read takes only a few seconds and makes 1 GitHub API call, for the visibility and the default branch of the repository. Once an hour, and in every run that reads a file, 2 more calls read the branch head and its tree (or `2 + prefixDepth + 1 + 0..2` on very large repositories where `GET /git/trees?recursive=1` truncates and falls back to non-recursive subtree walks).
 - **Apps Script payload ceiling**: `UrlFetchApp` limits a single HTTP request body to 50 MiB, and base64 encoding adds ~33% overhead, so individual Drive files above ~35 MiB cannot be uploaded through Apps Script's HTTP client. Such a file can keep failing until it is resized or removed from the configured folder.
 - **GitHub Contents API vs. Git Data API**: single-file updates up to 1 MiB (such as pastes) use the Contents API (`PUT`); multi-file chat commits (`.json` + `.md`), files over 1 MiB, and renames commit atomically through the Git Blobs/Trees/Commits API. Blob SHA checks always use the Git Trees API (with an automatic non-recursive subtree walk fallback if a huge repository truncates `recursive=1`; if a `chats/` or `pastes/` subtree itself is truncated, the run fails explicitly rather than syncing against an incomplete index).
 - **Late search results**: Drive search can return an edit later than a newer edit to another file.
   Each run therefore also reads files again that were modified up to one hour before the last copied
   change, at most 50 of them, until that change is two hours old. An unchanged file causes no GitHub
-  request. An edit that shows up later than that is copied when the file changes again, or by a full
+  write. An edit that shows up later than that is copied when the file changes again, or by a full
   rescan (below).
 - **Script property size**: The retry queue is capped at 8,000 UTF-8 bytes. Existing entries stay queued.
   If a new failure cannot be queued, the scan resumes from the last safe cursor. A completed
