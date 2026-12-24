@@ -84,6 +84,70 @@ test("render_ keeps turns, drops thoughts, records SHA-256 and configured prefix
   assert.ok(!md.includes("internal"));
 });
 
+function renderTurns(texts, extra = {}) {
+  const { ctx } = loadScript();
+  const doc = { chunkedPrompt: { chunks: texts.map((text, i) => ({ role: i % 2 ? "model" : "user", text })) }, ...extra };
+  const raw = JSON.stringify(doc);
+  const file = createMockDriveFile({ id: "IMG_1", name: extra.title || "Images", content: raw });
+  return ctx.render_(file, toSignedBytes(Buffer.from(raw, "utf8")), "images--IMG_1", "2026-12-01T00:00:00.000Z");
+}
+
+test("render_ leaves no remote image or raw HTML live in a turn", () => {
+  const md = renderTurns([
+    "Look: ![x](https://example.com/a.png) and [![y](https://example.com/b.png)](https://example.com)",
+    '<img src="https://example.com/c.png"> <IMG src="https://example.com/d.png">',
+    '<picture><source srcset="https://example.com/e.png"></picture>',
+  ]);
+  assert.ok(!md.includes("!["));
+  assert.ok(!md.includes("<"));
+  assert.ok(md.includes("\\!\\[x](https://example.com/a.png)"));
+  assert.ok(md.includes('&lt;img src="https://example.com/c.png">'));
+});
+
+test("render_ escapes images in the system instruction, title and model name", () => {
+  const image = "![x](https://example.com/a.png)<img>";
+  const md = renderTurns(["hi"], { title: image, systemInstruction: { text: image }, runSettings: { model: image } });
+  assert.equal(md.split("\\!\\[x](https://example.com/a.png)&lt;img>").length - 1, 3);
+  assert.ok(!md.includes("![") && !md.includes("<"));
+});
+
+test("render_ keeps fenced code as written and escapes the text around it", () => {
+  const code = '```html\n<img src="a.png"> ![x](a.png)\n```';
+  const inList = '- step\n\n  ~~~\n  <b>\n  ~~~';
+  const md = renderTurns([`${code}\n<b>after</b>`, inList]);
+  assert.ok(md.includes(`${code}\n&lt;b>after&lt;/b>`));
+  assert.ok(md.includes(inList));
+  // Four spaces are a fence only inside a list, so the fence stays and its code is escaped.
+  assert.ok(renderTurns(["*   step\n    ```\n    <b>\n    ```"]).includes("    ```\n    &lt;b>\n    ```"));
+});
+
+test("render_ does not let an unclear code fence hide a live image", () => {
+  const image = "![x](https://example.com/a.png)";
+  const cases = [
+    ["```\nnever closed", `\`\`\`js\n${image}`],
+    [`- \`\`\`\n  code\n  \`\`\`\n  ${image}`],
+    [`- a\n  \`\`\`\n${image}\n  \`\`\``],
+    [`\`\`\`\ncode\n  \`\`\`\n${image}\n\`\`\``],
+    [`> \`\`\`\n> code\n\n${image}`],
+    [`\`\`\`\r${image}`],
+  ];
+  for (const texts of cases) assert.ok(!renderTurns(texts).includes("!["), JSON.stringify(texts));
+});
+
+test("syncChats stores the .json unchanged while the .md is escaped", () => {
+  const raw = JSON.stringify({
+    chunkedPrompt: { chunks: [{ role: "user", text: '![x](https://example.com/a.png) <img src="https://example.com/b.png">' }] },
+  });
+  const gh = createMockGitHub({ branches: { "drive2git-sync": {} } });
+  const drive = createMockDrive(FOLDER, [createMockDriveFile({ id: "IMG_1", name: "Images", content: raw })]);
+  const { ctx } = loadScript({ github: gh.fetch, driveApp: drive.DriveApp });
+  ctx.syncChats();
+  const files = gh.getBranchFiles("drive2git-sync");
+  assert.equal(files["aistudio/chats/images--IMG_1.json"].toString("utf8"), raw);
+  const md = files["aistudio/chats/images--IMG_1.md"].toString("utf8");
+  assert.ok(!md.includes("![") && !md.includes("<"));
+});
+
 test("render_ is deterministic across runs so unchanged chats are not re-committed", async () => {
   const { ctx } = loadScript();
   const text = JSON.stringify({ chunkedPrompt: { chunks: [{ role: "user", text: "hi" }] } });

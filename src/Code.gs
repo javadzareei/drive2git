@@ -1511,6 +1511,7 @@ function copyFileOnce_(c, f, state) {
 /**
  * Render a Drive `.prompt` record as deterministic Markdown.
  * Thoughts are excluded; the record path and SHA-256 hash are included.
+ * Images and raw HTML are escaped, so opening the file loads nothing from outside.
  * Unknown or non-JSON shapes fall back to a short note.
  *
  * @param {{getId: function(): string, getName: function(): string}} f Drive file object.
@@ -1535,10 +1536,10 @@ function render_(f, bytes, name, modified, prefix) {
   try {
     doc = JSON.parse(Utilities.newBlob(bytes).getDataAsString('UTF-8'));
   } catch (e) {
-    return out.concat(['', 'The record is not JSON; see the .json file.']).join('\n') + '\n';
+    return escapeMarkdown_(out.concat(['', 'The record is not JSON; see the .json file.']).join('\n')) + '\n';
   }
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) {
-    return out.concat(['', 'No turns found in this record; see the .json file.']).join('\n') + '\n';
+    return escapeMarkdown_(out.concat(['', 'No turns found in this record; see the .json file.']).join('\n')) + '\n';
   }
   var rs = (doc.runSettings && typeof doc.runSettings === 'object' && !Array.isArray(doc.runSettings))
     ? doc.runSettings
@@ -1599,7 +1600,68 @@ function render_(f, bytes, name, modified, prefix) {
       }
     }
   }
-  return out.join('\n') + '\n';
+  return escapeMarkdown_(out.join('\n')) + '\n';
+}
+
+/**
+ * Make images and raw HTML in rendered Markdown inert, so that opening the file
+ * does not request anything from an outside server.
+ *
+ * Works on the whole file, because a code fence left open in one turn runs into
+ * the next one. Fenced code is copied as written. A fence that is not certain to
+ * be one is escaped as well, so it cannot hide a live image.
+ *
+ * @param {string} text Markdown text.
+ * @returns {string} The text with images and raw HTML escaped outside fenced code.
+ */
+function escapeMarkdown_(text) {
+  var lines = text.split(/\r\n?|\n/);
+  var out = [];
+  var i = 0;
+  while (i < lines.length) {
+    var block = fenceBlock_(lines, i);
+    // Four or more spaces are a fence only inside a list, so that code is escaped too.
+    var asWritten = block.isFence && !/^ {4}/.test(lines[i]);
+    for (; i < block.end; i++) {
+      var line = lines[i];
+      if (!asWritten) line = line.replace(/!\[/g, '\\!\\[').replace(/</g, '&lt;');
+      if (!block.isFence) line = line.replace(/`{3,}|~{3,}/g, escapeEachCharacter_);
+      out.push(line);
+    }
+  }
+  return out.join('\n');
+}
+
+/**
+ * Put a backslash before every character of a run of backticks or tildes.
+ *
+ * @param {string} run Backticks or tildes.
+ * @returns {string} Escaped run.
+ */
+function escapeEachCharacter_(run) {
+  return run.replace(/./g, '\\$&');
+}
+
+/**
+ * Read the code fence that opens at `start`. Only a clear fence counts: the
+ * closing line has the same indentation, and no line in between has less.
+ *
+ * @param {string[]} lines Markdown lines.
+ * @param {number} start Index of the possible opening line.
+ * @returns {{end: number, isFence: boolean}} Index after the last line read, and
+ *   whether those lines are a clear fence.
+ */
+function fenceBlock_(lines, start) {
+  var open = /^( *)(`{3,}(?=[^`]*$)|~{3,})/.exec(lines[start]);
+  if (!open) return { end: start + 1, isFence: false };
+  for (var i = start + 1; i < lines.length; i++) {
+    var close = /^([ \t]*)(`{3,}|~{3,})[ \t]*$/.exec(lines[i]);
+    if (close && close[2].charAt(0) === open[2].charAt(0) && close[2].length >= open[2].length) {
+      return close[1] === open[1] ? { end: i + 1, isFence: true } : { end: i, isFence: false };
+    }
+    if (/[^ \t]/.test(lines[i]) && lines[i].indexOf(open[1]) !== 0) return { end: i, isFence: false };
+  }
+  return { end: i, isFence: false };
 }
 
 /**

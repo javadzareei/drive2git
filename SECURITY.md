@@ -23,7 +23,7 @@ to the destination. The script is intended for self-managed use in your own acco
 
 Files moved or restored into the configured folder can be archived by the periodic ID check even if their modification times are old. The script rechecks folder membership before copying them.
 
-What reaches GitHub: chat titles (in file names and Markdown headings), the raw chat text with your prompts, pasted documents, model answers and model thoughts, and any outside image links written in the chat text. Drive images become placeholders, but an outside image link stays live, so viewing the Markdown in a renderer that loads images contacts that server.
+What reaches GitHub: chat titles (in file names and Markdown headings), the raw chat text with your prompts, pasted documents, model answers and model thoughts, and any outside image links written in the chat text. Drive images become placeholders. In the Markdown, outside images and raw HTML are escaped outside fenced code, so viewing the file does not contact those servers; the `.json` keeps the text as written. A `.md` file copied by an earlier version keeps its live image links until that chat is copied again.
 
 Chat records often contain sensitive prompts, code, or pasted documents. Sync them to a **private** GitHub repository unless you specifically intend for every chat in the configured Drive folder to be public. Raw JSON includes model thoughts and prompt metadata. Repository visibility and collaborator access apply on every branch. Removing a Drive file leaves existing GitHub copies and history in place. Treat source-derived Markdown as untrusted in other renderers or automation.
 
