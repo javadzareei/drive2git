@@ -69,6 +69,7 @@ Every file in both the Drive scan/sync loop and the retry loop runs inside per-f
 - Includes single-line sanitized title (`[\r\n]+` collapsed to spaces), Drive ID, Drive last-modified timestamp, record path, raw byte count, raw SHA-256 hex digest, and non-null model run settings (`thinkingBudget`, `temperature`).
 - Deliberately omits wall-clock sync time so repeated runs produce byte-identical Markdown and identical Git blob SHAs.
 - Excludes model thoughts (`chunk.isThought` and `part.thought`), preserves system instructions, merges consecutive chunks with the same role into a single turn while summing numeric `tokenCount` values (including `0`), ignores non-string `text` fields instead of stringifying objects, and annotates attached `driveDocument` and `driveImage` IDs.
+- Escapes image syntax (`![`) and every `<` in the whole file, including the title and system instruction, so that opening it loads nothing from outside. Fenced code is copied as written, so it stays readable. Code in a fence indented by four or more spaces is escaped, because that is a fence only inside a list. A fence that is not clear (never closed, closed at another indentation, or opened on the same line as a list or quote marker) is escaped too. Inline code is escaped like other text.
 - Falls back gracefully if a `.prompt` file is not valid JSON, is valid non-object JSON (`null`, primitives, arrays), has malformed `chunks`/`parts`, or contains only thought chunks (emitting `"No turns found in this record; see the .json file."`).
 
 ## 6. Offline testing strategy
