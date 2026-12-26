@@ -3,6 +3,8 @@
 [![CI](https://github.com/javadzareei/drive2git/actions/workflows/ci.yml/badge.svg)](https://github.com/javadzareei/drive2git/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/javadzareei/drive2git/blob/main/LICENSE)
 
+**Your Google AI Studio chats, backed up to GitHub automatically — from your own Google account, no server, no third party.**
+
 drive2git is a Google Apps Script that runs on a timer inside your own Google account and copies every new, edited, or renamed Google AI Studio chat from Google Drive to a non-default branch of a GitHub repository. The script uses Google Apps Script and the GitHub API directly. The destination repository’s visibility and access controls govern who can see the copies.
 
 ![Terminal recording: the offline demo runs the Apps Script against stand-ins for Drive and GitHub, writes three files, then writes nothing on the second run](https://raw.githubusercontent.com/javadzareei/drive2git/main/docs/demo/quickstart.gif)
