@@ -27,3 +27,5 @@ Maintainer: [@javadzareei](https://github.com/javadzareei)
   - [#35](https://github.com/javadzareei/drive2git/pull/35) fix: accept git-valid @ branch names
 - [@olaf6630](https://github.com/olaf6630)
   - [#45](https://github.com/javadzareei/drive2git/pull/45) fix(branch): reject HEAD and non-string branch names (\#11)
+- [@KaranDev316](https://github.com/KaranDev316)
+  - [#56](https://github.com/javadzareei/drive2git/pull/56) Test five broken GitHub answers
