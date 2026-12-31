@@ -67,6 +67,10 @@ node examples/local-demo.mjs
 
 ## Install in Google Apps Script (once, ~10 minutes)
 
+This page describes the code on the `main` branch, which the links in step 3 open. The latest release, v0.2.1, has no
+`previewExport` and handles GitHub's secondary rate limits, runs with nothing new and late Drive search results differently. To install
+that release instead, follow [the README of v0.2.1](https://github.com/javadzareei/drive2git/blob/v0.2.1/README.md).
+
 1. **Create a scoped GitHub token**:
    - Open GitHub **Settings -> Developer settings -> Personal access tokens -> Fine-grained tokens -> Generate new token**.
    - **Repository access**: **Only select repositories** -> choose the single target repository (for example, `your-user/your-notes`).
