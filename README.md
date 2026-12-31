@@ -216,7 +216,7 @@ the output paths for the sync script.
 
 Run `previewExport()` first: it checks the settings, the token, the repository and the folder without writing.
 
-- **`Public repository requires the script property ALLOW_PUBLIC_DESTINATION=true`**: everyone can read a public repository. Use a private one, or set the property if you want the copies to be public.
+- **`Public repository requires the script property ALLOW_PUBLIC_DESTINATION=true`**: everyone can read a public repository. Use a private one, or set the property if you want the copies to be public. v0.2.1 words it as `Public repository requires ALLOW_PUBLIC_DESTINATION=true`.
 - **`BRANCH (...) must not be the default branch`**: choose a dedicated branch name such as `drive2git-sync` in Script Properties.
 - **`Default branch ... has no commits yet`**: initialize the repository with at least one commit (e.g., a `README.md`) before running `setup()`.
 - **`HTTP 401` or `HTTP 403` from GitHub**: check that `GITHUB_TOKEN` has not expired and has **Contents: Read and write** on the exact repository in `REPO`.
