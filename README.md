@@ -3,11 +3,19 @@
 [![CI](https://github.com/javadzareei/drive2git/actions/workflows/ci.yml/badge.svg)](https://github.com/javadzareei/drive2git/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/javadzareei/drive2git/blob/main/LICENSE)
 
-drive2git is a Google Apps Script that runs on a timer inside your own Google account and copies every new, edited, or renamed Google AI Studio chat from Google Drive to a non-default branch of a GitHub repository. The script uses Google Apps Script and the GitHub API directly. The destination repository’s visibility and access controls govern who can see the copies.
+**Keep a copy of every Google AI Studio chat, without exporting anything by hand.**
+
+drive2git runs on a timer inside your own Google account and copies each new, edited or renamed chat to a branch of a GitHub repository you choose: the original file, and a Markdown version you can read. No server, no browser extension, and your browser does not have to be open.
+
+You need a Google account whose AI Studio chats are saved in Drive, a **private** GitHub repository, and about 10 minutes once.
+
+Everyone who can read the repository can read the chats, so the script refuses a public one unless you allow it. **[Set it up](#install-in-google-apps-script-once-10-minutes)**, or read [what it writes](#what-it-writes-to-github) first.
+
+It is a [Google Apps Script](https://developers.google.com/apps-script) that uses the GitHub API directly.
 
 ![Terminal recording: the offline demo runs the Apps Script against stand-ins for Drive and GitHub, writes three files, then writes nothing on the second run](https://raw.githubusercontent.com/javadzareei/drive2git/main/docs/demo/quickstart.gif)
 
-<sub>A real run of the offline quick start on the repository's synthetic example data. To redraw it after a change, run `vhs docs/demo/quickstart.tape` from the repository root ([VHS](https://github.com/charmbracelet/vhs)).</sub>
+<sub>A real run of the offline quick start, on made-up data.</sub>
 
 ## What it writes to GitHub
 
@@ -58,6 +66,10 @@ node examples/local-demo.mjs
 `examples/local-demo.mjs` loads `src/Code.gs` inside `node:vm` with offline stand-ins for Google Apps Script services and GitHub's REST/Git Data API, syncs the synthetic fixtures in `examples/`, verifies that a second run makes zero writes, and prints the rendered Markdown.
 
 ## Install in Google Apps Script (once, ~10 minutes)
+
+This page describes the code next to it in this repository, which the links in step 3 open. On `main` that code is newer than the
+latest release: v0.2.1 has no `previewExport` and handles GitHub's secondary rate limits, runs with nothing new and late Drive search results differently. To install
+that release instead, follow [the README of v0.2.1](https://github.com/javadzareei/drive2git/blob/v0.2.1/README.md).
 
 1. **Create a scoped GitHub token**:
    - Open GitHub **Settings -> Developer settings -> Personal access tokens -> Fine-grained tokens -> Generate new token**.
@@ -204,7 +216,7 @@ the output paths for the sync script.
 
 Run `previewExport()` first: it checks the settings, the token, the repository and the folder without writing.
 
-- **`Public repository requires the script property ALLOW_PUBLIC_DESTINATION=true`**: everyone can read a public repository. Use a private one, or set the property if you want the copies to be public.
+- **`Public repository requires the script property ALLOW_PUBLIC_DESTINATION=true`**: everyone can read a public repository. Use a private one, or set the property if you want the copies to be public. v0.2.1 words it as `Public repository requires ALLOW_PUBLIC_DESTINATION=true`.
 - **`BRANCH (...) must not be the default branch`**: choose a dedicated branch name such as `drive2git-sync` in Script Properties.
 - **`Default branch ... has no commits yet`**: initialize the repository with at least one commit (e.g., a `README.md`) before running `setup()`.
 - **`HTTP 401` or `HTTP 403` from GitHub**: check that `GITHUB_TOKEN` has not expired and has **Contents: Read and write** on the exact repository in `REPO`.
