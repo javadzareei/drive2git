@@ -15,6 +15,9 @@ const appsScriptServices = [
 ];
 
 export default [
+  // The documentation build writes minified bundles to site/; they are generated
+  // output, not source, and are not committed.
+  { ignores: ["site/**"] },
   js.configs.recommended,
   { linterOptions: { reportUnusedDisableDirectives: "error" } },
   {

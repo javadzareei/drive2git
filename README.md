@@ -14,6 +14,7 @@ Everyone who can read the repository can read the chats, so the script refuses a
 It is a [Google Apps Script](https://developers.google.com/apps-script) that uses the GitHub API directly.
 
 ![Terminal recording: the offline demo runs the Apps Script against stand-ins for Drive and GitHub, writes three files, then writes nothing on the second run](https://raw.githubusercontent.com/javadzareei/drive2git/main/docs/demo/quickstart.gif)
+> Documentation: https://javadzareei.github.io/drive2git/ (built from `docs/`; the site itself is not published yet)
 
 <sub>A real run of the offline quick start, on made-up data.</sub>
 
